@@ -1,0 +1,15 @@
+services:
+  playlist-opus:
+    build: .
+    container_name: playlist-opus
+    restart: unless-stopped
+    init: true
+    user: "1000:1000"
+    mem_limit: 512m
+    env_file: .env
+    ports:
+      # so o proprio servidor enxerga; quem leva ate o celular e o "tailscale serve"
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data:/data
+      - ./musicas:/music

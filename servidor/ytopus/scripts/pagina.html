@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220"><title>Minhas músicas</title>
+<style>
+:root{--bg:#0b1220;--cx:#121c2e;--tx:#e8eefb;--sub:#8a9bb8;--ac:#4f8cff;--rd:#ff5d5d;--ln:#1f2d45;--tr:#26354f}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.35 system-ui,sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+svg{display:block;flex:none}
+header{position:sticky;top:0;background:var(--bg);padding:14px 14px 10px;z-index:2}
+h1{font-size:20px;display:flex;align-items:center;gap:8px}h1 svg{color:var(--ac)}
+#info{color:var(--sub);font-size:13px;margin:2px 0 10px}
+.f{display:flex;gap:8px}
+input[type=search],select{background:var(--cx);color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:11px;font:inherit}
+input[type=search]{flex:1;min-width:0}select{max-width:130px}
+
+/* ----- barra de seleção (aparece no lugar do topo ao segurar uma música) ----- */
+#sel{display:none;align-items:center;gap:6px;min-height:48px}
+body.sel #sel{display:flex}body.sel .topo,body.sel #info,body.sel .f{display:none}
+.topo{display:flex;align-items:center;gap:4px;margin-left:-10px}
+.topo .ib{color:var(--tx);text-decoration:none}
+#qt{flex:1;font-weight:600;font-size:17px;padding-left:4px}
+.ib{width:44px;height:44px;border:0;border-radius:50%;background:none;display:grid;place-items:center}
+.ib:active{background:var(--cx)}.ib:disabled{opacity:.35}
+.ib.perigo{color:var(--rd)}.ib.ativo{color:var(--ac)}
+
+/* ----- lista ----- */
+ul{padding:0}
+li{list-style:none;display:flex;align-items:center;gap:10px;padding:8px 14px;
+ user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background .15s}
+li.on{background:var(--cx)}li.on .t{color:var(--ac)}
+li.segurando{background:#172440}
+.p{flex:1;min-width:0;display:flex;align-items:center;gap:11px;background:none;border:0;text-align:left;padding:0;touch-action:pan-y}
+li img{width:64px;height:40px;object-fit:cover;border-radius:6px;background:var(--cx);flex:none;pointer-events:none}
+.x{min-width:0}.t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:15px}
+.s{color:var(--sub);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.d{flex:none;width:44px;height:44px;border-radius:50%;background:var(--cx);color:var(--ac);display:grid;place-items:center}
+.ck{display:none;flex:none;width:26px;height:26px;border-radius:50%;border:2px solid var(--sub);place-items:center;color:var(--bg)}
+.ck svg{visibility:hidden}
+body.sel .ck{display:grid}body.sel .d{display:none}
+li.marcada{background:#15233d}li.marcada .ck{background:var(--ac);border-color:var(--ac)}li.marcada .ck svg{visibility:visible}
+#v{text-align:center;color:var(--sub);padding:40px}
+
+/* ----- slider (rodapé e tela cheia) ----- */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--ac) var(--p),var(--tr) var(--p))}
+input[type=range]::-moz-range-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--ac) var(--p),var(--tr) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;margin-top:-6.5px;border:0}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:0}
+.tempos{display:flex;justify-content:space-between;color:var(--sub);font-size:12px;font-variant-numeric:tabular-nums}
+
+/* ----- rodapé (mini player) ----- */
+/* Barra flutuante: solta das bordas, cantos arredondados e um anel de brilho que
+   gira em volta enquanto a música toca (e congela quando pausa). */
+@property --ang{syntax:'<angle>';initial-value:0deg;inherits:false}
+@keyframes gira{to{--ang:360deg}}
+footer{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:3;
+ padding:8px 12px 6px;border-radius:18px;background:rgba(18,28,46,.94);
+ -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);isolation:isolate;
+ box-shadow:0 8px 28px rgba(0,0,0,.45)}
+/* ::before = anel fino nítido; ::after = mesmo anel borrado, que vira o "brilho" de fora.
+   pointer-events:none: o brilho nunca rouba um toque dos botões. */
+footer::before,footer::after{content:"";position:absolute;inset:-2px;border-radius:20px;padding:2px;pointer-events:none;
+ background:conic-gradient(from var(--ang),transparent 0deg,transparent 150deg,#2f6fe0 220deg,#9ec1ff 285deg,#4f8cff 325deg,transparent 360deg);
+ -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+ mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
+ animation:gira 3.5s linear infinite paused;transition:opacity .4s}
+footer::after{filter:blur(10px);opacity:.95;z-index:-1}
+footer.tocando::before,footer.tocando::after{animation-play-state:running}
+footer:not(.tocando)::after{opacity:.4}
+@media (prefers-reduced-motion:reduce){footer::before,footer::after{animation:none}}
+footer[hidden]{display:none}
+.mini{display:flex;align-items:center;gap:4px}
+.abre{flex:1;min-width:0;display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;text-align:left;margin-right:6px}
+.abre img{width:44px;height:44px;border-radius:6px;object-fit:cover;flex:none}
+#n{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nc{color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{width:42px;height:42px;border:0;border-radius:50%;background:none;flex:none;display:grid;place-items:center}
+.ctl.play{background:var(--tx);color:var(--bg)}
+footer .barra{margin-top:4px}
+
+/* ----- tela cheia "tocando agora" ----- */
+#np{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+ overflow:hidden;background:var(--bg);isolation:isolate;transform:translateY(100%);transition:transform .28s ease;visibility:hidden}
+#np.aberto{transform:none;visibility:visible}
+#fundo{position:absolute;inset:-40px;background:center/cover;filter:blur(40px) brightness(.55) saturate(1.3);z-index:-2}
+#np::before{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 30%,rgba(0,0,0,.65));z-index:-1}
+.np-topo{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600}
+.capa{flex:1;display:grid;place-items:center;min-height:0;padding:20px 0}
+.capa-box{width:min(100%,420px,48vh);aspect-ratio:1;border-radius:10px;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.capa img{width:100%;height:100%;object-fit:cover;display:block}
+.capa img.lb{transform:scale(1.34)}
+.np-info{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.np-info>div{flex:1;min-width:0}
+#nt{font-size:22px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ncn{color:#c9d1dc;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#np .d{background:rgba(255,255,255,.12);color:var(--tx)}
+#np input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,#fff var(--p),rgba(255,255,255,.25) var(--p))}
+#np input[type=range]::-moz-range-track{background:linear-gradient(to right,#fff var(--p),rgba(255,255,255,.25) var(--p))}
+#np .tempos{color:#c9d1dc}
+.np-ctl{display:flex;align-items:center;justify-content:space-between;margin-top:14px}
+.np-ctl .ctl{width:52px;height:52px}
+.np-ctl .ctl.play{width:72px;height:72px;background:#fff;color:#000}
+.ctl.ativo{color:var(--ac)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+</style></head><body>
+<header>
+ <div class="topo"><a class="ib" id="volta" href="/" aria-label="Voltar ao painel" data-i="volta"></a><h1><i data-i="nota" data-t="24"></i>Minhas músicas</h1></div>
+ <div id="info">Carregando…</div>
+ <div class="f"><input id="q" type="search" placeholder="Buscar…" aria-label="Buscar música">
+ <select id="o" aria-label="Ordenar"><option value="r">Recentes</option><option value="n">Nome</option><option value="c">Canal</option></select></div>
+ <div id="sel">
+  <button class="ib" id="sx" aria-label="Cancelar seleção" data-i="x"></button>
+  <span id="qt">0</span>
+  <button class="ib" id="stodas" aria-label="Selecionar todas" data-i="todas"></button>
+  <button class="ib" id="sbaixar" aria-label="Baixar selecionadas" data-i="baixar"></button>
+  <button class="ib perigo" id="sapagar" aria-label="Apagar selecionadas" data-i="lixo"></button>
+ </div>
+</header>
+<ul id="l"></ul><div id="v" hidden>Nenhuma música encontrada.</div>
+<audio id="m" preload="none"></audio>
+
+<footer hidden>
+ <div class="mini">
+  <button class="abre" id="abre" aria-label="Abrir tela da música"><img id="mi" alt=""><div style="min-width:0"><div id="n"></div><div id="nc"></div></div></button>
+  <button class="ctl" id="a" aria-label="Anterior" data-i="ant" data-t="22"></button>
+  <button class="ctl play" id="pp" aria-label="Tocar ou pausar" data-i="play" data-t="20"></button>
+  <button class="ctl" id="b" aria-label="Próxima" data-i="prox" data-t="22"></button>
+ </div>
+ <div class="barra"><input type="range" id="r1" min="0" max="1000" value="0" aria-label="Posição da música"><div class="tempos"><span class="ta">0:00</span><span class="td">0:00</span></div></div>
+</footer>
+
+<section id="np" aria-label="Tocando agora" aria-hidden="true">
+ <div id="fundo"></div>
+ <div class="np-topo"><button class="ib" id="fecha" aria-label="Fechar" data-i="desce" data-t="28"></button><span>Tocando agora</span><span style="width:44px"></span></div>
+ <div class="capa"><div class="capa-box"><img id="ni" alt=""></div></div>
+ <div class="np-info"><div><div id="nt"></div><div id="ncn"></div></div><a class="d" id="nd" aria-label="Baixar" data-i="baixar"></a></div>
+ <input type="range" id="r2" min="0" max="1000" value="0" aria-label="Posição da música"><div class="tempos"><span class="ta">0:00</span><span class="td">0:00</span></div>
+ <div class="np-ctl">
+  <button class="ctl" id="emb" aria-label="Aleatório" aria-pressed="false" data-i="aleat"></button>
+  <button class="ctl" id="a2" aria-label="Anterior" data-i="ant" data-t="30"></button>
+  <button class="ctl play" id="pp2" aria-label="Tocar ou pausar" data-i="play" data-t="30"></button>
+  <button class="ctl" id="b2" aria-label="Próxima" data-i="prox" data-t="30"></button>
+  <button class="ctl" id="rep" aria-label="Repetir esta" aria-pressed="false" data-i="repete"></button>
+ </div>
+</section>
+
+<script>
+// ---------- ícones (SVG desenhados em grade 24x24, cor = currentColor) ----------
+const CHEIO='fill="currentColor" stroke="none"';
+const I={
+ play:`<path ${CHEIO} d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.04-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z"/>`,
+ pause:`<rect ${CHEIO} x="6" y="4.5" width="4" height="15" rx="1.3"/><rect ${CHEIO} x="14" y="4.5" width="4" height="15" rx="1.3"/>`,
+ ant:`<rect ${CHEIO} x="4.5" y="5" width="2.4" height="14" rx="1.2"/><path ${CHEIO} d="M19.5 6.1v11.8a1 1 0 0 1-1.55.84L9.3 13.1a1.3 1.3 0 0 1 0-2.2l8.65-5.64a1 1 0 0 1 1.55.84z"/>`,
+ prox:`<rect ${CHEIO} x="17.1" y="5" width="2.4" height="14" rx="1.2"/><path ${CHEIO} d="M4.5 6.1v11.8a1 1 0 0 0 1.55.84l8.65-5.64a1.3 1.3 0 0 0 0-2.2L6.05 5.26a1 1 0 0 0-1.55.84z"/>`,
+ baixar:`<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>`,
+ lixo:`<path d="M4 7h16M9 7V4.5h6V7M6 7l1 12.2A2 2 0 0 0 9 21h6a2 2 0 0 0 2-1.8L18 7M10 11v6M14 11v6"/>`,
+ x:`<path d="M6 6l12 12M18 6 6 18"/>`,
+ todas:`<rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><path d="m8 12 3 3 5-6"/>`,
+ check:`<path d="m6 12.5 4 4 8-9" stroke-width="3"/>`,
+ desce:`<path d="m6 9 6 6 6-6"/>`,
+ nota:`<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>`,
+ aleat:`<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>`,
+ volta:`<path d="M19 12H5M11 18l-6-6 6-6"/>`,
+ repete:`<path d="m17 2 4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"/>`};
+const svg=(n,t=24)=>`<svg viewBox="0 0 24 24" width="${t}" height="${t}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+document.querySelectorAll('[data-i]').forEach(e=>e.innerHTML=svg(e.dataset.i,e.dataset.t||24));
+
+const $=i=>document.getElementById(i);let M=[],V=[],cur=null,arrasta=false,aleatorio=false;
+const SEL=new Set();const au=$('m');
+const norm=s=>s.normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const mb=b=>(b/1048576).toFixed(1).replace('.',',')+' MB';
+const mmss=s=>isFinite(s)?Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0'):'0:00';
+const thumb=(id,q='mqdefault')=>'https://i.ytimg.com/vi/'+id+'/'+q+'.jpg';
+const selecionando=()=>document.body.classList.contains('sel');
+
+// ---------- toque longo ----------
+// Segurar ~0,45 s numa música entra no modo de seleção (e marca ela).
+// Se o dedo andar (rolagem), cancela. O clique que vem depois do toque longo é ignorado.
+const SEGURAR_MS=450;
+function toqueLongo(alvo,aoSegurar,aoTocar){let t=null,x0=0,y0=0,disparou=false;
+ const cancela=()=>{clearTimeout(t);t=null;alvo.parentElement.classList.remove('segurando')};
+ alvo.addEventListener('pointerdown',e=>{disparou=false;x0=e.clientX;y0=e.clientY;alvo.parentElement.classList.add('segurando');
+  t=setTimeout(()=>{disparou=true;cancela();navigator.vibrate?.(15);aoSegurar()},SEGURAR_MS)});
+ alvo.addEventListener('pointermove',e=>{if(t&&Math.hypot(e.clientX-x0,e.clientY-y0)>10)cancela()});
+ for(const ev of ['pointerup','pointercancel','pointerleave'])alvo.addEventListener(ev,cancela);
+ alvo.addEventListener('contextmenu',e=>e.preventDefault());  // sem o menu do Android ao segurar
+ alvo.addEventListener('click',e=>{if(disparou){disparou=false;e.preventDefault();return}aoTocar()})}
+
+// ---------- lista ----------
+function desenha(){const q=norm($('q').value).split(/\s+/).filter(Boolean),o=$('o').value;
+ V=M.filter(m=>q.every(p=>m.k.includes(p)));
+ V.sort(o=='r'?(a,b)=>b.ts-a.ts:(a,b)=>(o=='c'?a.canal.localeCompare(b.canal):0)||a.titulo.localeCompare(b.titulo));
+ $('l').replaceChildren(...V.map(m=>{const li=el('li',(m.id==cur?'on ':'')+(SEL.has(m.id)?'marcada':''));li.dataset.id=m.id;
+  const p=el('button','p'),im=el('img');im.loading='lazy';im.alt='';im.draggable=false;im.src=thumb(m.id);
+  const ck=el('span','ck');ck.innerHTML=svg('check',16);
+  const x=el('div','x');x.append(el('div','t',m.titulo),el('div','s',(m.canal?m.canal+' · ':'')+mb(m.tam)));
+  p.append(ck,im,x);
+  toqueLongo(p,()=>{if(!selecionando()){document.body.classList.add('sel');history.pushState({sel:1},'')}if(!SEL.has(m.id))marca(m.id,li)},
+                 ()=>selecionando()?marca(m.id,li):toca(m.id));
+  const d=el('a','d');d.innerHTML=svg('baixar',22);d.href='/a/'+m.id+'?baixar=1';d.setAttribute('aria-label','Baixar '+m.titulo);d.download='';
+  li.append(p,d);return li}));$('v').hidden=V.length>0}
+
+// ---------- seleção ----------
+function limpaSel(){document.body.classList.remove('sel');SEL.clear();document.querySelectorAll('li.marcada').forEach(l=>l.classList.remove('marcada'))}
+// sair pela tela (✕, apagar, baixar) desfaz o passo que entrar na seleção pôs no histórico;
+// o popstate lá embaixo é quem limpa, igual ao gesto de voltar do celular
+function saiSel(){if(history.state&&history.state.sel)history.back();else limpaSel()}
+function marca(id,li){SEL.has(id)?SEL.delete(id):SEL.add(id);li.classList.toggle('marcada',SEL.has(id));contaSel()}
+function contaSel(){const n=SEL.size;if(!n&&selecionando())return saiSel();  // desmarcou a última: sai do modo
+ $('qt').textContent=n;const todas=n&&V.every(m=>SEL.has(m.id));$('stodas').classList.toggle('ativo',!!todas);
+ $('stodas').setAttribute('aria-label',todas?'Desmarcar todas':'Selecionar todas')}
+$('sx').onclick=saiSel;
+$('stodas').onclick=()=>{const todas=V.every(m=>SEL.has(m.id));if(todas)return saiSel();V.forEach(m=>SEL.add(m.id));desenha();contaSel()};
+$('sbaixar').onclick=()=>{const ids=[...SEL];if(!ids.length)return;
+ const a=el('a');a.href=ids.length==1?'/a/'+ids[0]+'?baixar=1':'/zip?ids='+ids.join(',');a.download='';document.body.append(a);a.click();a.remove();saiSel()};
+$('sapagar').onclick=async()=>{const ids=[...SEL];if(!ids.length)return;
+ const nomes=M.filter(m=>SEL.has(m.id)).slice(0,5).map(m=>'• '+m.titulo).join('\n');
+ if(!confirm('Apagar '+ids.length+(ids.length==1?' música':' músicas')+' do servidor?\n\n'+nomes+(ids.length>5?'\n…':'')+
+   '\n\nSe ainda estiverem na playlist, serão baixadas de novo.'))return;
+ try{const r=await fetch('/apagar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids})});
+  if(!r.ok)throw 0;const {apagados}=await r.json();
+  if(apagados.includes(cur)){au.pause();au.removeAttribute('src');cur=null;document.querySelector('footer').hidden=true;fechaNP()}
+  saiSel();await carrega()}catch{alert('Não consegui apagar. Tente de novo.')}};
+addEventListener('keydown',e=>{if(e.key=='Escape'&&selecionando())saiSel()});
+
+// ---------- player ----------
+function toca(id){const m=M.find(x=>x.id==id);if(!m)return;cur=id;au.src='/a/'+id;au.play().catch(()=>{});
+ $('n').textContent=$('nt').textContent=m.titulo;$('nc').textContent=$('ncn').textContent=m.canal||'';
+ // capa grande: a versão HD não tem faixas pretas; nem todo vídeo tem, então cai para a hq
+ // (que tem faixas pretas em cima e embaixo, cortadas pela classe .lb).
+ // O YouTube às vezes responde 404 com uma imagem cinza de 120px, por isso o onload também confere.
+ const ni=$('ni'),cai=()=>{ni.onerror=ni.onload=null;ni.classList.add('lb');ni.src=thumb(id,'hqdefault')};
+ ni.classList.remove('lb');ni.onerror=cai;ni.onload=()=>{if(ni.naturalWidth<=120)cai()};
+ $('mi').src=thumb(id);ni.src=thumb(id,'maxresdefault');$('fundo').style.backgroundImage='url('+thumb(id)+')';
+ $('nd').href='/a/'+id+'?baixar=1';$('nd').setAttribute('download','');
+ document.querySelector('footer').hidden=false;
+ document.querySelectorAll('li').forEach(l=>l.classList.toggle('on',l.dataset.id==id));
+ if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:m.titulo,artist:m.canal,artwork:[{src:thumb(id,'hqdefault'),sizes:'480x360',type:'image/jpeg'}]});
+  navigator.mediaSession.setActionHandler('nexttrack',()=>pula(1));navigator.mediaSession.setActionHandler('previoustrack',()=>pula(-1))}}
+function pula(d){if(!V.length)return;
+ if(aleatorio&&d>0){let p;do p=V[Math.floor(Math.random()*V.length)];while(V.length>1&&p.id==cur);return toca(p.id)}
+ if(d<0&&au.currentTime>3){au.currentTime=0;return}  // como no Spotify: volta ao início antes de voltar uma faixa
+ const i=V.findIndex(m=>m.id==cur),p=V[i+d];if(p)toca(p.id)}
+const pausaOuToca=()=>au.paused?au.play().catch(()=>{}):au.pause();
+for(const [pp,a,b] of [['pp','a','b'],['pp2','a2','b2']]){$(pp).onclick=pausaOuToca;$(a).onclick=()=>pula(-1);$(b).onclick=()=>pula(1)}
+function iconePlay(){for(const i of ['pp','pp2']){const e=$(i);e.innerHTML=svg(au.paused?'play':'pause',e.dataset.t)}
+ document.querySelector('footer').classList.toggle('tocando',!au.paused)}  // o brilho gira junto com a música
+au.onplay=au.onpause=iconePlay;au.onended=()=>pula(1);
+
+// os dois sliders (rodapé e tela cheia) mostram a mesma coisa
+const sliders=[$('r1'),$('r2')];
+function pinta(f){for(const s of sliders){if(!arrasta||document.activeElement!=s)s.value=f*1000;s.style.setProperty('--p',(s.value/10)+'%')}}
+function tempos(){const d=au.duration,t=au.currentTime;
+ document.querySelectorAll('.ta').forEach(e=>e.textContent=mmss(t));document.querySelectorAll('.td').forEach(e=>e.textContent=mmss(d));
+ if(!arrasta)pinta(d?t/d:0)}
+au.ontimeupdate=au.onloadedmetadata=au.ondurationchange=tempos;
+for(const s of sliders){
+ s.oninput=()=>{arrasta=true;const f=s.value/1000;pinta(f);document.querySelectorAll('.ta').forEach(e=>e.textContent=mmss(f*(au.duration||0)))};
+ s.onchange=()=>{if(au.duration)au.currentTime=s.value/1000*au.duration;arrasta=false}}
+
+// ---------- tela cheia ----------
+function abreNP(){if($('np').classList.contains('aberto'))return;$('np').classList.add('aberto');$('np').setAttribute('aria-hidden','false');history.pushState({np:1},'')}
+function fechaNP(){$('np').classList.remove('aberto');$('np').setAttribute('aria-hidden','true')}
+$('abre').onclick=abreNP;$('fecha').onclick=()=>history.state&&history.state.np?history.back():fechaNP();
+// gesto/botão "voltar" do celular: primeiro fecha a tela cheia ou a seleção, só depois sai da página
+addEventListener('popstate',()=>{fechaNP();if(selecionando())limpaSel()});
+
+// ---------- seta: voltar ao painel ----------
+// Se viemos do painel (mesmo endereço, porta 80), volta no histórico: assim o gesto do celular
+// e a seta fazem a mesma coisa e não empilham páginas. Se não, abre o painel normalmente.
+const PAINEL=location.protocol+'//'+location.hostname+'/';$('volta').href=PAINEL;
+$('volta').onclick=e=>{try{if(new URL(document.referrer).origin==new URL(PAINEL).origin&&history.length>1){e.preventDefault();history.back()}}catch{}};
+$('emb').onclick=()=>{aleatorio=!aleatorio;$('emb').classList.toggle('ativo',aleatorio);$('emb').setAttribute('aria-pressed',aleatorio)};
+$('rep').onclick=()=>{au.loop=!au.loop;$('rep').classList.toggle('ativo',au.loop);$('rep').setAttribute('aria-pressed',au.loop)};
+
+// ---------- dados ----------
+$('q').oninput=desenha;$('o').onchange=desenha;
+async function carrega(){try{const r=await fetch('/api');M=await r.json();M.forEach(m=>m.k=norm(m.titulo+' '+m.canal));
+ const ids=new Set(M.map(m=>m.id));for(const id of SEL)if(!ids.has(id))SEL.delete(id);
+ $('info').textContent=M.length+' músicas · '+mb(M.reduce((s,m)=>s+m.tam,0));desenha();contaSel()}
+ catch{$('info').textContent='Sem conexão com o servidor.'}}
+carrega();document.addEventListener('visibilitychange',()=>{if(!document.hidden)carrega()});
+</script></body></html>

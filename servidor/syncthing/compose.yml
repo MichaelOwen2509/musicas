@@ -1,0 +1,21 @@
+# Syncthing: sincroniza a pasta de músicas do ytopus com o celular, nos DOIS sentidos.
+# Espera estar ao lado do ytopus:  ~/syncthing/compose.yml  e  ~/ytopus/musicas
+# Interface web só dentro do servidor (127.0.0.1:8384): acesse por túnel SSH:
+#   ssh -N -L 8384:127.0.0.1:8384 usuario@servidor   → http://localhost:8384
+services:
+  syncthing:
+    image: syncthing/syncthing:latest
+    container_name: syncthing
+    hostname: servidor
+    restart: unless-stopped
+    mem_limit: 256m
+    # rede do próprio servidor: a descoberta automática na rede local (broadcast) funciona
+    network_mode: host
+    environment:
+      PUID: "1000"          # mesmo dono dos arquivos de música (uid/gid do usuário)
+      PGID: "1000"
+      STGUIADDRESS: "127.0.0.1:8384"
+    volumes:
+      - ./dados:/var/syncthing                       # configuração, chaves e banco do Syncthing
+      - ../ytopus/musicas:/musicas                   # a coleção (leitura e escrita)
+      - ./versoes:/versoes                           # lixeira: o que o celular apagar/substituir fica aqui 30 dias
